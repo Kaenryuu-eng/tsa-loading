@@ -105,7 +105,7 @@ canvas#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none}
 /* ============ REGLAGES (a modifier ici) ============ */
 var CONFIG = {
   YOUTUBE_ID : "6eIV1vDMGk0",   // Naruto OST - Loneliness (Kodoku)
-  MP3_URL    : "",              // Optionnel : lien direct vers un .mp3 (prioritaire sur YouTube, plus fiable)
+  MP3_URL    : "music.mp3",     // Fichier mp3 place a cote de index.html (sans pub). Si absent : YouTube en secours
   VOLUME     : 35,              // 0 a 100
   TIPS : [
     "Lis les règles du serveur avant de jouer.",
@@ -173,17 +173,27 @@ var playing = false, ytReady = false;
 function ytCmd(func, args){
   try{ $("yt").contentWindow.postMessage(JSON.stringify({event:"command", func:func, args:args||""}), "*"); }catch(e){}
 }
+function startYouTube(){
+  if(!$("yt").src){
+    $("yt").src = "https://www.youtube.com/embed/" + CONFIG.YOUTUBE_ID +
+      "?autoplay=1&loop=1&playlist=" + CONFIG.YOUTUBE_ID + "&controls=0&enablejsapi=1&modestbranding=1";
+    $("yt").onload = function(){ setTimeout(function(){ ytCmd("setVolume",[CONFIG.VOLUME]); ytCmd("playVideo"); }, 1200); };
+  } else { ytCmd("setVolume",[CONFIG.VOLUME]); ytCmd("playVideo"); }
+}
 function startMusic(){
   playing = true; $("music").classList.remove("off"); $("mtxt").textContent = "Musique : activée";
   if(CONFIG.MP3_URL){
-    var a = $("mp3"); if(!a.src) a.src = CONFIG.MP3_URL;
-    a.volume = CONFIG.VOLUME/100; var pr = a.play(); if(pr && pr.catch) pr.catch(function(){});
+    var a = $("mp3");
+    if(!a.getAttribute("data-init")){
+      a.setAttribute("data-init","1");
+      /* fichier introuvable : on bascule sur YouTube */
+      a.onerror = function(){ CONFIG.MP3_URL = ""; if(playing) startYouTube(); };
+      a.src = CONFIG.MP3_URL;
+    }
+    a.volume = CONFIG.VOLUME/100;
+    var pr = a.play(); if(pr && pr.catch) pr.catch(function(){});
   } else {
-    if(!$("yt").src){
-      $("yt").src = "https://www.youtube.com/embed/" + CONFIG.YOUTUBE_ID +
-        "?autoplay=1&loop=1&playlist=" + CONFIG.YOUTUBE_ID + "&controls=0&enablejsapi=1&modestbranding=1";
-      $("yt").onload = function(){ setTimeout(function(){ ytCmd("setVolume",[CONFIG.VOLUME]); ytCmd("playVideo"); }, 1200); };
-    } else { ytCmd("setVolume",[CONFIG.VOLUME]); ytCmd("playVideo"); }
+    startYouTube();
   }
 }
 function stopMusic(){
